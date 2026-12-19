@@ -8,6 +8,9 @@ export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths()],
   ssr: {
     noExternal: ["@url-shortener/engine"],
+    // Keep the generated Prisma client out of the server bundle: it resolves
+    // from node_modules at runtime (present in the Docker production stage).
+    external: ["@prisma/client"],
   },
   optimizeDeps: {
     include: ["@url-shortener/engine"],

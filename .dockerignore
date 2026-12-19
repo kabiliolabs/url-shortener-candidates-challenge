@@ -9,5 +9,6 @@ node_modules
 **/dist
 **/build
 **/.react-router
+**/*.db*
 .turbo
 **/.turbo

@@ -1,5 +1,7 @@
 FROM node:20-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.20.0 --activate
+# Prisma engines on musl/alpine need openssl at runtime.
+RUN apk add --no-cache openssl
 WORKDIR /app
 
 FROM base AS dependencies
@@ -24,7 +26,10 @@ COPY libs/engine/src ./libs/engine/src
 COPY applications/web/package.json ./applications/web/
 COPY libs/engine/package.json ./libs/engine/
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+# Schema + migrations for prisma migrate deploy at startup.
+COPY applications/web/prisma ./applications/web/prisma/
 
 WORKDIR /app/applications/web
 EXPOSE 3000
-CMD ["pnpm", "start"]
+# Apply pending migrations before serving (idempotent), then start.
+CMD ["sh", "-c", "pnpm prisma migrate deploy && pnpm start"]

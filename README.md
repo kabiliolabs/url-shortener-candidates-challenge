@@ -31,7 +31,15 @@ Open `http://localhost:5173`
 ## Docker Setup
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 Open `http://localhost:3000`
+
+- SQLite data is stored in the named volume `url-shortener-data`: short
+  links and click stats survive `docker compose restart` and `down`/`up`.
+  Use `docker compose down -v` to wipe the data.
+- Database migrations are applied automatically at container start
+  (`prisma migrate deploy`), no manual step needed.
+- To verify persistence: shorten a URL, run `docker compose restart web`,
+  and open the short link again — it still redirects and counts clicks.

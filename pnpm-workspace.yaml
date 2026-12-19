@@ -1,3 +1,12 @@
 packages:
   - "applications/*"
   - "libs/*"
+
+# pnpm 10 blocks postinstall scripts by default; Prisma needs them to
+# fetch its query engines (both locally and inside the Docker build).
+onlyBuiltDependencies:
+  - prisma
+  - "@prisma/client"
+  - "@prisma/engines"
+  - esbuild
+

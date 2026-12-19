@@ -138,6 +138,12 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
+# SQLite databases (local dev, Docker uses a volume)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Turbo cache
 .turbo
 

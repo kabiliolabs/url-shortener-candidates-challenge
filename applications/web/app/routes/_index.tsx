@@ -1,32 +1,63 @@
-import { Form, useActionData } from "react-router";
+import { data, useActionData } from "react-router";
 import type { Route } from "./+types/_index";
+import { urlSchema } from "@url-shortener/engine";
+import { getPublicUrl } from "../server/config.server";
+import { LinkService } from "../server/services/link-service.server";
+import { PrismaLinkRepository } from "../server/repositories/prisma-link-repository.server";
+import { prisma } from "../server/db.server";
+import { creationRateLimiter, getClientIp } from "../server/rate-limit.server";
+import { Badge } from "../components/ui/badge";
 import {
-  baseUrl,
-  shortenedUrls,
-  generateShortCode,
-} from "@url-shortener/engine";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../components/ui/card";
+import { ShortenForm } from "../components/shorten-form";
+import type { ShortenFormData } from "../components/shorten-form";
+import { LinksTable } from "../components/links-table";
 
-export function loader() {
+export async function loader({ request }: Route.LoaderArgs) {
+  const service = new LinkService(new PrismaLinkRepository(prisma));
+  const [links, stats] = await Promise.all([
+    service.listLinks(),
+    service.getStats(),
+  ]);
   return {
-    baseUrl: baseUrl ? baseUrl + "/s/" : "-",
+    baseUrl: `${getPublicUrl(request)}/s/`,
+    links,
+    stats,
   };
 }
 
-export async function action({ request }: Route.ActionArgs) {
-  const formData = await request.formData();
-  const url = formData.get("url") as string;
+type ActionData = { error?: string; shortenedUrl?: string };
 
-  if (!url) {
-    return { error: "URL is required" };
+export async function action({ request }: Route.ActionArgs) {
+  if (!creationRateLimiter.isAllowed(getClientIp(request))) {
+    return data<ActionData>(
+      { error: "Too many links created. Try again in a few minutes." },
+      { status: 429 },
+    );
   }
 
-  const shortCode = generateShortCode();
+  const formData = await request.formData();
+  const rawUrl = formData.get("url");
 
-  shortenedUrls.set(shortCode, url);
+  const parsed = urlSchema.safeParse(typeof rawUrl === "string" ? rawUrl : "");
+  if (!parsed.success) {
+    return data<ActionData>(
+      { error: parsed.error.issues[0]?.message ?? "Invalid URL" },
+      { status: 400 },
+    );
+  }
 
-  return {
-    shortenedUrl: `${baseUrl}/s/${shortCode}`,
-  };
+  const service = new LinkService(new PrismaLinkRepository(prisma));
+  const link = await service.createShortLink(parsed.data);
+
+  return data<ActionData>({
+    shortenedUrl: `${getPublicUrl(request)}/s/${link.code}`,
+  });
 }
 
 export function meta({}: Route.MetaArgs) {
@@ -37,61 +68,46 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Index({ loaderData }: Route.ComponentProps) {
-  const { baseUrl } = loaderData;
-  const actionData = useActionData<typeof action>();
+  const { baseUrl, links, stats } = loaderData;
+  const actionData = useActionData<typeof action>() as
+    | ShortenFormData
+    | undefined;
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-lime-400 via-pink-500 to-cyan-300">
-      <div className="bg-yellow-300 p-12 rounded-none border-8 border-dashed border-purple-600 w-full max-w-lg rotate-1 shadow-2xl shadow-red-500">
-        <h1 className="text-4xl font-mono italic text-center mb-8 text-fuchsia-600 underline decoration-wavy decoration-green-500 tracking-widest">
-          ~*~ URL Shortener ~*~
-        </h1>
+    <main className="min-h-screen bg-neutral-50">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
+        <header className="flex flex-col items-center gap-2 text-center">
+          <h1 className="text-3xl font-semibold tracking-tight text-neutral-900">
+            URL Shortener
+          </h1>
+          <p className="text-sm text-neutral-500">
+            Paste a long URL and get a short, trackable link.
+          </p>
+        </header>
 
-        <Form method="post" className="flex flex-col gap-6">
-          <input
-            type="text"
-            name="url"
-            placeholder="Enter your URL here..."
-            required
-            className="w-full px-4 py-3 text-base bg-orange-200 border-4 border-blue-600 text-purple-800 placeholder-red-400 rounded focus:outline-none"
-          />
+        <Card>
+          <CardContent className="pt-6">
+            <ShortenForm data={actionData} />
+          </CardContent>
+        </Card>
 
-          <div>
-            <button
-              type="submit"
-              className="w-full px-4 py-3 text-base bg-red-500 hover:bg-lime-500 text-yellow-200 border-4 border-teal-400 rounded-full skew-x-3 cursor-pointer"
-            >
-              ★ SHORTEN IT ★
-            </button>
-            <p className="text-sm text-indigo-800 mt-3 text-center font-bold bg-cyan-200 p-2 border-2 border-dotted border-orange-500">
-              Your shortened URL will start with {baseUrl}
-            </p>
-          </div>
-        </Form>
-
-        {actionData?.shortenedUrl && (
-          <div className="mt-8 p-4 bg-violet-400 rounded-3xl border-4 border-double border-yellow-500 -rotate-1">
-            <p className="text-lg text-lime-300 mb-2 font-black uppercase">
-              Your shortened URL:
-            </p>
-            <a
-              href={actionData.shortenedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-red-200 break-all font-mono text-xl hover:text-blue-900 bg-pink-600 p-2 block"
-            >
-              {actionData.shortenedUrl}
-            </a>
-          </div>
-        )}
-
-        {actionData?.error && (
-          <div className="mt-8 p-4 bg-lime-500 rounded-none border-8 border-solid border-red-700">
-            <p className="text-2xl text-blue-800 font-black">
-              {actionData.error}
-            </p>
-          </div>
-        )}
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <CardTitle>Your links</CardTitle>
+              <CardDescription>
+                Recently created links and their click counts.
+              </CardDescription>
+            </div>
+            <div className="flex gap-2">
+              <Badge>{stats.totalLinks} links</Badge>
+              <Badge>{stats.totalClicks} clicks</Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <LinksTable baseUrl={baseUrl} links={links} />
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

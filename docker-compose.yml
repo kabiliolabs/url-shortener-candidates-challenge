@@ -8,3 +8,11 @@ services:
     environment:
       - NODE_ENV=production
       - PUBLIC_URL=http://localhost:3000
+      # Absolute path so SQLite lives in the mounted volume.
+      - DATABASE_URL=file:/app/data/app.db
+    volumes:
+      # Persists short links and click stats across restarts and down/up.
+      - url-shortener-data:/app/data
+
+volumes:
+  url-shortener-data:
