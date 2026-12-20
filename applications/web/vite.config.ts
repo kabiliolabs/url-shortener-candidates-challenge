@@ -10,6 +10,7 @@ export default defineConfig({
     noExternal: ["@url-shortener/engine", "@url-shortener/persistence"],
   },
   optimizeDeps: {
-    include: ["@url-shortener/engine"],
+    // Pre-bundled at startup: discovering them on first page load re-bundles React mid-session (duplicate React).
+    include: ["@url-shortener/engine", "lucide-react", "radix-ui", "class-variance-authority", "cn"],
   },
 });
