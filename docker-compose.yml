@@ -7,7 +7,6 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - PUBLIC_URL=http://localhost:3000
       - DATABASE_URL=file:/data/app.db
     volumes:
       - data:/data

@@ -1,6 +1,3 @@
-export { baseUrl } from "./base-url";
-
-export { shortenedUrls } from "./shortened-url";
 export { generateShortCode, ShortCode } from "./domain/short-code";
 export type { ShortUrl } from "./domain/short-url";
 export {
