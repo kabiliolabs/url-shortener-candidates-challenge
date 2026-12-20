@@ -49,6 +49,17 @@ describe("POST / (shorten)", () => {
     // Assert
     expect(result).toMatchObject({ init: { status: 400 }, data: { error } });
   });
+
+  it("answers 429 with a wait time after 10 shortens from the same client", async () => {
+    // Arrange
+    for (let i = 0; i < 10; i++) await submit(`https://example.com/${i}`, "203.0.113.7");
+
+    // Act
+    const result = await submit("https://example.com/one-too-many", "203.0.113.7");
+
+    // Assert
+    expect(result).toMatchObject({ init: { status: 429, headers: { "Retry-After": expect.any(String) } } });
+  });
 });
 
 describe("GET /s/:code (redirect)", () => {
@@ -80,11 +91,11 @@ describe("GET /s/:code (redirect)", () => {
   });
 });
 
-// Posts the shorten form the way a browser would; a missing url leaves the field out entirely.
-function submit(url: string | undefined) {
+// Posts the shorten form the way a browser would; each call is a new client unless one is given, so the rate limit stays out of the way.
+function submit(url: string | undefined, clientIp: string = crypto.randomUUID()) {
   const body = new FormData();
   if (url !== undefined) body.set("url", url);
-  const request = new Request(`${ORIGIN}/?index`, { method: "POST", body });
+  const request = new Request(`${ORIGIN}/?index`, { method: "POST", body, headers: { "x-forwarded-for": clientIp } });
   return home.action({ request, params: {}, context: {} } as unknown as Parameters<typeof home.action>[0]);
 }
 

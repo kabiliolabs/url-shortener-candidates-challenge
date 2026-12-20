@@ -3,6 +3,7 @@
 import { data, useNavigation } from "react-router";
 import { useCases } from "~/.server/container";
 import { shortLinkFor, toHttpError } from "~/.server/http";
+import { checkShortenLimit } from "~/.server/rate-limit";
 import { ShortenForm } from "~/components/shorten-form";
 import { ShortUrlResult } from "~/components/short-url-result";
 import type { Route } from "./+types/_index";
@@ -18,13 +19,22 @@ export function meta() {
 export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData();
   const url = formData.get("url");
+  const submitted = typeof url === "string" ? url : "";
+
+  const limit = checkShortenLimit(request);
+  if (!limit.allowed) {
+    return data(
+      { error: "You've shortened a lot of links in the last minute. Please wait a moment and try again.", submitted },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
 
   try {
     const shortUrl = await useCases().shortenUrl.execute({ url, ownHost: new URL(request.url).host });
     return { shortUrl: shortLinkFor(request, shortUrl.code), targetUrl: shortUrl.url };
   } catch (error) {
     const { status, message } = toHttpError(error);
-    return data({ error: message, submitted: typeof url === "string" ? url : "" }, { status });
+    return data({ error: message, submitted }, { status });
   }
 }
 
