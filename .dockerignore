@@ -11,3 +11,6 @@ node_modules
 **/.react-router
 .turbo
 **/.turbo
+**/src/generated
+**/*.db
+**/*.db-journal

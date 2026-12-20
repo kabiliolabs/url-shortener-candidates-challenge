@@ -1,0 +1,17 @@
+// Database schema for short URLs; must match the ShortUrl entity in @url-shortener/engine.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model ShortUrl {
+  code          String    @id
+  url           String
+  clicks        Int       @default(0)
+  lastClickedAt DateTime?
+  createdAt     DateTime  @default(now())
+}
