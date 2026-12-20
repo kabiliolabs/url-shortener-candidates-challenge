@@ -12,7 +12,8 @@
     "test": "vitest run --dir src"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "devDependencies": {
     "@types/node": "^22.19.7",

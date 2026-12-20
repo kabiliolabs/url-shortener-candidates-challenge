@@ -13,3 +13,30 @@ export class InvalidShortCodeError extends Error {
     super(`Invalid short code: ${code}`);
   }
 }
+
+// Raised when no short URL exists for a well-formed code.
+export class ShortUrlNotFoundError extends Error {
+  name = "ShortUrlNotFoundError";
+
+  constructor(code: string) {
+    super(`No short URL for code: ${code}`);
+  }
+}
+
+// Raised by a repository when the code is already stored; the caller retries with a new code.
+export class CodeTakenError extends Error {
+  name = "CodeTakenError";
+
+  constructor(code: string) {
+    super(`Short code already taken: ${code}`);
+  }
+}
+
+// Raised when every attempt hit a taken code, a sign the code space is filling up.
+export class ShortCodeGenerationError extends Error {
+  name = "ShortCodeGenerationError";
+
+  constructor(attempts: number) {
+    super(`Could not find a free short code after ${attempts} attempts`);
+  }
+}
