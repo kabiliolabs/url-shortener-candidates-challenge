@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "applications/web" },
-    { "path": "libs/engine" }
+    { "path": "libs/engine" },
+    { "path": "libs/persistence" }
   ]
 }
