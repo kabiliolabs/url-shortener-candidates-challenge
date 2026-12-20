@@ -74,6 +74,19 @@ export function shortUrlRepositoryContract(
       expect(await repository.findByCode(code)).toEqual(visited);
     });
 
+    it("counts simultaneous visits without losing any", async () => {
+      // Arrange
+      await repository.save(aShortUrl({ code: "aaaaaaa" }));
+      const code = ShortCode.create("aaaaaaa");
+      const visits = 20;
+
+      // Act
+      await Promise.all(Array.from({ length: visits }, () => repository.recordVisit(code, new Date())));
+
+      // Assert
+      expect((await repository.findByCode(code))?.clicks).toBe(visits);
+    });
+
     it("returns null when recording a visit for a code that was never saved", async () => {
       // Arrange
       const code = ShortCode.create("zzzzzzz");
